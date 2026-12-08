@@ -26,7 +26,6 @@ import {
 } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import tshirtMockup from '../../../assets/Images/jumuiya_tshirt.png';
 import './TabsSystem.css';
 import './TshirtsTab.css';
 
@@ -47,6 +46,16 @@ interface PaymentSettings {
   tshirt_image_url?: string;
 }
 
+const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
+  payment_phone: '',
+  account_name: '',
+  payment_instructions: 'Send payment via M-Pesa to the designated Vice-Chairperson mobile money number and enter your transaction code below.',
+  unit_price: 1200,
+  is_active: true,
+  collection_date: '',
+  tshirt_image_url: '',
+};
+
 const TshirtsTab: React.FC<TshirtsTabProps> = ({
   jumuiyaId,
   jumuiyaName,
@@ -58,17 +67,13 @@ const TshirtsTab: React.FC<TshirtsTabProps> = ({
   const [subTab, setSubTab] = useState<'order' | 'history'>('order');
   const [copiedPhone, setCopiedPhone] = useState(false);
 
-  // Dynamic Payment Settings & Pricing
-  const [settings, setSettings] = useState<PaymentSettings>({
-    payment_phone: '',
-    account_name: '',
-    payment_instructions: 'Send payment via M-Pesa to the designated Vice-Chairperson mobile money number and enter your transaction code below.',
-    unit_price: 1200,
-    is_active: true,
-    collection_date: '',
-    tshirt_image_url: '',
-  });
-  const [loadingSettings, setLoadingSettings] = useState(true);
+  // Dynamic Payment Settings & Pricing, kept scoped to its Jumuiya to avoid
+  // briefly reusing a different group's settings during navigation.
+  const [loadedSettings, setLoadedSettings] = useState<{ jumuiyaId: string; settings: PaymentSettings } | null>(null);
+  const loadingSettings = loadedSettings?.jumuiyaId !== jumuiyaId;
+  const settings = loadedSettings?.jumuiyaId === jumuiyaId ? loadedSettings.settings : DEFAULT_PAYMENT_SETTINGS;
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const imageLoadError = !!settings.tshirt_image_url && failedImageUrl === settings.tshirt_image_url;
 
   // User Orders
   const [userOrders, setUserOrders] = useState<TshirtOrder[]>([]);
@@ -92,27 +97,38 @@ const TshirtsTab: React.FC<TshirtsTabProps> = ({
 
   const sizes: TshirtOrder['size'][] = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
-  // Fetch Settings
-  const fetchSettings = useCallback(async () => {
-    setLoadingSettings(true);
-    try {
-      const res = await apiClient.get(`/jumuiya-tshirts/${jumuiyaId}/settings`);
-      if (res.data && res.data.success) {
-        setSettings({
-          payment_phone: res.data.data.payment_phone || '',
-          account_name: res.data.data.account_name || '',
-          payment_instructions: res.data.data.payment_instructions || '',
-          unit_price: Number(res.data.data.unit_price) || 1200,
-          is_active: res.data.data.is_active !== undefined ? res.data.data.is_active : true,
-          collection_date: res.data.data.collection_date ? res.data.data.collection_date.split('T')[0] : '',
-          tshirt_image_url: res.data.data.tshirt_image_url || '',
-        });
+  // Load settings for the selected Jumuiya before showing the order UI. The
+  // active flag prevents an old request from overwriting data after navigation.
+  useEffect(() => {
+    let active = true;
+
+    const loadSettings = async () => {
+      let nextSettings = DEFAULT_PAYMENT_SETTINGS;
+      try {
+        const res = await apiClient.get(`/jumuiya-tshirts/${jumuiyaId}/settings`);
+        if (res.data?.success) {
+          const data = res.data.data || {};
+          nextSettings = {
+            payment_phone: data.payment_phone || '',
+            account_name: data.account_name || '',
+            payment_instructions: data.payment_instructions || '',
+            unit_price: Number(data.unit_price) || 1200,
+            is_active: data.is_active !== undefined ? data.is_active : true,
+            collection_date: data.collection_date ? data.collection_date.split('T')[0] : '',
+            tshirt_image_url: data.tshirt_image_url || '',
+          };
+        }
+      } catch (err) {
+        if (active) console.error('Error loading tshirt payment settings', err);
+      } finally {
+        if (active) setLoadedSettings({ jumuiyaId, settings: nextSettings });
       }
-    } catch (err) {
-      console.error('Error loading tshirt payment settings', err);
-    } finally {
-      setLoadingSettings(false);
-    }
+    };
+
+    loadSettings();
+    return () => {
+      active = false;
+    };
   }, [jumuiyaId]);
 
   // Fetch User Orders
@@ -148,11 +164,10 @@ const TshirtsTab: React.FC<TshirtsTabProps> = ({
   }, [jumuiyaId, isAuthenticated]);
 
   useEffect(() => {
-    fetchSettings();
     if (isAuthenticated) {
       fetchUserOrders();
     }
-  }, [fetchSettings, fetchUserOrders, isAuthenticated]);
+  }, [fetchUserOrders, isAuthenticated]);
 
   // Sync logged in user details if form is untouched
   useEffect(() => {
@@ -249,6 +264,20 @@ const TshirtsTab: React.FC<TshirtsTabProps> = ({
   };
 
   const _c = (s: string) => (jumuiyaColor.length > 7 ? jumuiyaColor.slice(0, 7) + s : jumuiyaColor + s);
+
+  if (loadingSettings) {
+    return (
+      <div className="tab-system-content" style={{ '--jumuiya-color': jumuiyaColor } as React.CSSProperties}>
+        <div className="tab-card glass-card" role="status" aria-live="polite" style={{ padding: '48px 24px', textAlign: 'center' }}>
+          <div
+            aria-hidden="true"
+            style={{ width: 28, height: 28, margin: '0 auto 14px', border: `3px solid ${jumuiyaColor}30`, borderTopColor: jumuiyaColor, borderRadius: '50%', animation: 'spin 0.8s linear infinite' }}
+          />
+          <p style={{ margin: 0, color: '#64748b', fontWeight: 700 }}>Loading {jumuiyaName} T-shirt details…</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="tab-system-content" style={{ '--jumuiya-color': jumuiyaColor } as React.CSSProperties}>
@@ -365,15 +394,24 @@ const TshirtsTab: React.FC<TshirtsTabProps> = ({
               {/* Product Showcase Card */}
               <div className="tab-card glass-card tshirt-showcase-card" style={{ padding: '0', overflow: 'hidden' }}>
                 <div className="tshirt-showcase-media" style={{ position: 'relative' }}>
-                  <img
-                    src={settings.tshirt_image_url || tshirtMockup}
-                    alt={`${jumuiyaName} T-shirt`}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    onError={(e) => {
-                      // Fallback to local default mockup if remote image fails
-                      (e.currentTarget as HTMLImageElement).src = tshirtMockup;
-                    }}
-                  />
+                  {settings.tshirt_image_url && !imageLoadError ? (
+                    <img
+                      src={settings.tshirt_image_url}
+                      alt={`Official ${jumuiyaName} T-shirt`}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      onError={() => setFailedImageUrl(settings.tshirt_image_url || null)}
+                    />
+                  ) : (
+                    <div
+                      className="flex h-full flex-col items-center justify-center gap-3 bg-slate-100 px-6 text-center text-slate-500"
+                      role="status"
+                    >
+                      <FaTshirt size={42} style={{ color: `${jumuiyaColor}88` }} />
+                      <p className="m-0 text-sm font-semibold">
+                        {imageLoadError ? 'The official design is currently unavailable.' : 'The official T-shirt design has not been posted yet.'}
+                      </p>
+                    </div>
+                  )}
                   <div
                     style={{
                       position: 'absolute',
