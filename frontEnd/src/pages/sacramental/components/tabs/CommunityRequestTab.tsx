@@ -56,9 +56,9 @@ const CommunityRequestTab: React.FC<Props> = ({ moduleId, moduleName, color, mod
         { title: 'Academic Info', icon: <FaGraduationCap size={14} />, fields: ['course', 'yearOfStudy', 'email'] },
       ];
 
-  // Fetch user profile to pre-fill
+  // Fetch user profile to pre-fill (keyed by identity to avoid stale cross-member data)
   const { data: profile } = useQuery({
-    queryKey: ['profile-me'],
+    queryKey: ['profile-me', user?.member_id || user?.email || user?.name || 'anonymous'],
     queryFn: async () => {
       const res = await apiClient.get('/profile/me');
       return res.data;

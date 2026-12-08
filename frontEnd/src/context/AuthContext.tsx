@@ -1,5 +1,6 @@
-﻿import { createContext, useState, useContext, useEffect, useCallback } from 'react';
+﻿import { createContext, useState, useContext, useEffect, useCallback, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { SessionStorage } from '../utils';
 import axios from 'axios';
 import { BASE_URL } from '../api/config';
@@ -44,6 +45,22 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
     return null;
   });
+
+  // Server data cached by React Query (profile, enrollments, my-communities,
+  // …) belongs to the session that fetched it. When the signed-in member
+  // changes — login, logout, or session expiry — drop everything so a new
+  // member can never be shown the previous member's data.
+  const queryClient = useQueryClient();
+  const sessionIdentity = user
+    ? user.member_id || user.email || user.name || 'signed-in'
+    : null;
+  const lastIdentityRef = useRef(sessionIdentity);
+
+  useEffect(() => {
+    if (lastIdentityRef.current === sessionIdentity) return;
+    lastIdentityRef.current = sessionIdentity;
+    queryClient.clear();
+  }, [sessionIdentity, queryClient]);
 
   const refreshSession = useCallback(async (): Promise<string | null> => {
     const storedData = SessionStorage.get('userdata');

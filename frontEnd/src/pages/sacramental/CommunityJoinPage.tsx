@@ -54,9 +54,10 @@ const CommunityJoinPage: React.FC = () => {
 
   const moduleIdClean = moduleId ? moduleId.toLowerCase().replace(/[^a-z0-9-]/g, '-') : '';
 
-  // Fetch user profile to pre-fill form
+  // Fetch user profile to pre-fill form (keyed by identity so a stale profile
+  // from another member's session can never satisfy this query)
   const { data: profile, isLoading: isLoadingProfile } = useQuery({
-    queryKey: ['profile-me'],
+    queryKey: ['profile-me', user?.member_id || user?.email || user?.name || 'anonymous'],
     queryFn: async () => {
       const res = await apiClient.get('/profile/me');
       return res.data;
