@@ -55,7 +55,7 @@ const CommunityJoinPage: React.FC = () => {
   const moduleIdClean = moduleId ? moduleId.toLowerCase().replace(/[^a-z0-9-]/g, '-') : '';
 
   // Fetch user profile to pre-fill form
-  const { data: profile } = useQuery({
+  const { data: profile, isLoading: isLoadingProfile } = useQuery({
     queryKey: ['profile-me'],
     queryFn: async () => {
       const res = await apiClient.get('/profile/me');
@@ -68,7 +68,7 @@ const CommunityJoinPage: React.FC = () => {
   const isLoggedIn = !!user && !!profile;
 
   // Check if logged-in user already has an enrollment for this community
-  const { data: existingEnrollment, isLoading: checkingExisting } = useQuery({
+  const { data: existingEnrollment, isFetching: checkingExisting } = useQuery({
     queryKey: ['existing-enrollment', moduleIdClean, profile?.phone],
     queryFn: async () => {
       if (!profile?.phone) return null;
@@ -83,6 +83,13 @@ const CommunityJoinPage: React.FC = () => {
 
   // If user already enrolled, show status card instead of form
   const existingStatus = existingEnrollment?.status as string | undefined;
+  // Keep the form hidden until the profile, prefill, and membership check are settled.
+  // This prevents a logged-in member from seeing the form flash before their status card.
+  const isResolvingMembership = !!user && (
+    isLoadingProfile ||
+    (!!profile && !prefilled) ||
+    (!!profile?.phone && checkingExisting)
+  );
 
   // Pre-fill form with profile data
   useEffect(() => {
@@ -261,8 +268,20 @@ const CommunityJoinPage: React.FC = () => {
 
       <div className="max-w-lg mx-auto px-6 -mt-6 relative z-20">
         <AnimatePresence mode="wait">
-          {/* Existing enrollment status card — shown instead of form */}
-          {existingEnrollment && !result && !forceNewApplication ? (
+          {isResolvingMembership ? (
+            <motion.div
+              key="membership-check"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              role="status"
+              aria-live="polite"
+              className="rounded-3xl bg-white shadow-xl p-10 text-center"
+            >
+              <FaSpinner className="animate-spin mx-auto mb-4 text-2xl" style={{ color }} />
+              <p className="text-sm font-semibold text-slate-600">Checking your community membership…</p>
+            </motion.div>
+          ) : existingEnrollment && !result && !forceNewApplication ? (
             <motion.div
               key="status-card"
               initial={{ opacity: 0, scale: 0.95 }}
