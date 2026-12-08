@@ -3,8 +3,13 @@ import { db } from "../Configs/dbConfig.js";
 
 export const getWeeklyActivities = async (req, res) => {
   try {
+    // Parish-wide weekly schedule only. Activities created by jumuiya/community
+    // officials carry their jumuiya_id and belong to that group's own schedule
+    // (fetched via /activities/jumuiya/:jumuiyaId/weekly).
     const result = await db.query(
-      `SELECT * FROM weekly_activities ORDER BY sort_order ASC, id ASC`
+      `SELECT * FROM weekly_activities
+       WHERE jumuiya_id IS NULL
+       ORDER BY sort_order ASC, id ASC`
     );
 
     res.json({ success: true, data: result.rows });
@@ -400,8 +405,12 @@ export const reorderWeeklyActivities = async (req, res) => {
 
 export const getSemesterActivities = async (req, res) => {
   try {
+    // Parish-wide semester events only — jumuiya-scoped events stay on their
+    // own group's page (/activities/jumuiya/:jumuiyaId/semester).
     const result = await db.query(
-      `SELECT * FROM semester_activities ORDER BY date_time ASC`
+      `SELECT * FROM semester_activities
+       WHERE jumuiya_id IS NULL
+       ORDER BY date_time ASC`
     );
 
     res.json({ success: true, data: result.rows });
@@ -598,10 +607,11 @@ export const getEffectiveWeeklySchedule = async (req, res) => {
       });
     }
 
-    // 3. fallback → weekly schedule
+    // 3. fallback → parish-wide weekly schedule (never jumuiya schedules)
     const weekly = await db.query(
       `SELECT *
        FROM weekly_activities
+       WHERE jumuiya_id IS NULL
        ORDER BY sort_order ASC, id ASC`
     );
 

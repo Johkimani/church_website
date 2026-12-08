@@ -532,14 +532,18 @@ export const getPaidActivities = async (req, res) => {
   try {
     // weekly_activities has no `description` column (it has `activity`), so
     // select day + activity separately for display.
+    // Only parish-wide paid activities are offered here; jumuiya-scoped paid
+    // events are booked from that community's own activities page.
     const weekly = await pool.query(
       `SELECT id, 'weekly' AS activity_type, day AS name, activity, time, venue, fare
-       FROM weekly_activities WHERE is_active = true AND fare IS NOT NULL AND fare > 0
+       FROM weekly_activities
+       WHERE is_active = true AND fare IS NOT NULL AND fare > 0 AND jumuiya_id IS NULL
        ORDER BY sort_order ASC`
     );
     const semester = await pool.query(
       `SELECT id, 'semester' AS activity_type, title AS name, date_time AS time, venue, description, fare
-       FROM semester_activities WHERE is_active = true AND fare IS NOT NULL AND fare > 0
+       FROM semester_activities
+       WHERE is_active = true AND fare IS NOT NULL AND fare > 0 AND jumuiya_id IS NULL
        ORDER BY date_time ASC`
     );
     res.json({ success: true, data: [...weekly.rows, ...semester.rows] });

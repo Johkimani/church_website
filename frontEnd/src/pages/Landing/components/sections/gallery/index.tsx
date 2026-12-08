@@ -26,6 +26,7 @@ interface GalleryItem {
   event_name: string;
   upload_date: string;
   module_id: string;
+  category?: string;
   is_anniversary?: boolean;
 }
 
@@ -38,6 +39,7 @@ interface GalleryVideo {
   video_type: 'link' | 'upload';
   platform: string;
   thumbnail_url: string | null;
+  category?: string;
   created_at: string;
   posted_by: string;
 }
@@ -62,6 +64,14 @@ const forceH264 = (url: string): string => {
   if (!url) return url;
   return url.replace('/video/upload/', '/video/upload/vc_h264,f_mp4/');
 };
+
+// The main gallery only ever contains parish-wide (CSA OS) content, so every
+// item is attributed to the parish archive rather than a community.
+const isParishModule = (moduleId?: string) =>
+  !moduleId || moduleId === 'general' || moduleId === 'csa_main';
+
+const sourceLabel = (moduleId?: string) =>
+  isParishModule(moduleId) ? 'Parish Archives' : `${moduleId} Group`;
 
 const GallerySection: React.FC = () => {
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
@@ -96,6 +106,15 @@ const GallerySection: React.FC = () => {
   const items = galleryData.items || [];
   const theme = galleryData.theme || 'default';
 
+  // Chips are derived from what the current view actually contains — the main
+  // gallery never lists other communities' modules.
+  const availableCategories = activeView === 'videos'
+    ? Array.from(new Set(videos.map(video => video.category || 'general')))
+    : Array.from(new Set(items.map(item => item.category || 'general')));
+  const activeCategory = availableCategories.includes(filterCategory)
+    ? filterCategory
+    : 'All';
+
   useEffect(() => {
     if (activeView !== 'videos') return;
     let active = true;
@@ -109,9 +128,9 @@ const GallerySection: React.FC = () => {
     return () => { active = false; };
   }, [activeView]);
 
-  const filteredVideos = filterCategory === 'All'
+  const filteredVideos = activeCategory === 'All'
     ? videos
-    : videos.filter(v => (v.category || 'general') === filterCategory);
+    : videos.filter(v => (v.category || 'general') === activeCategory);
 
   const selectedVideoIndex = selectedVideo ? filteredVideos.findIndex(v => v.id === selectedVideo.id) : -1;
 
@@ -143,7 +162,8 @@ const GallerySection: React.FC = () => {
     const matchesSearch = 
       item.event_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.description?.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = filterCategory === 'All' || item.module_id === filterCategory;
+    const matchesCategory =
+      activeCategory === 'All' || (item.category || 'general') === activeCategory;
     return matchesSearch && matchesCategory;
   });
 
@@ -228,12 +248,12 @@ const GallerySection: React.FC = () => {
 
             {/* Category Chips */}
             <div className="flex flex-wrap justify-center gap-2">
-              {['All', 'general', 'choir', 'dancers', 'charismatic', 'jumuiya', 'communities'].map(cat => (
+              {['All', ...availableCategories].map(cat => (
                 <button
                   key={cat}
                   onClick={() => setFilterCategory(cat)}
                   className={`px-5 py-2 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all border cursor-pointer ${
-                    filterCategory === cat 
+                    activeCategory === cat 
                     ? 'bg-stone-900 text-white border-stone-900 shadow-md' 
                     : 'bg-white text-stone-400 border-stone-200/80 hover:border-stone-300 hover:text-stone-600'
                   }`}
@@ -268,7 +288,7 @@ const GallerySection: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Memory from</p>
-                    <h4 className="text-xs font-black text-slate-900">{item.module_id === 'general' ? 'Parish Archives' : `${item.module_id} Group`}</h4>
+                    <h4 className="text-xs font-black text-slate-900">{sourceLabel(item.module_id)}</h4>
                   </div>
                 </div>
                 <div className="text-[10px] font-bold text-slate-300 uppercase tracking-tighter italic">
@@ -521,7 +541,7 @@ const GallerySection: React.FC = () => {
                   </motion.h2>
                   <div className="flex items-center justify-center gap-3 mt-1">
                     <span className="text-[9px] font-bold uppercase tracking-widest text-blue-400 bg-blue-400/10 px-2.5 py-0.5 rounded-full">
-                      {filteredItems[selectedIdx].module_id} Group
+                      {sourceLabel(filteredItems[selectedIdx].module_id)}
                     </span>
                     <span className="text-[9px] font-medium text-white/30">
                       {new Date(filteredItems[selectedIdx].upload_date).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}

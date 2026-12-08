@@ -30,32 +30,36 @@ export const getGallery = async (req, res) => {
         `;
         let params = [];
 
+        // PARISH-OWNED MODULES: content posted by the CSA OS to the main gallery.
+        // Anything else (a jumuiya UUID or a community slug such as 'choir') is
+        // owned by that community's own officials and is only ever served through
+        // the explicit ?module_id=… lookup below — never from the main gallery.
+        const PARISH_MODULES = ['general', 'csa_main'];
+
         // If a specific module_id is requested (jumuiya gallery or admin dashboard),
         // return ALL categories for that module — no category restriction.
         if (filterModule) {
             query += ' AND module_id = $1';
             params.push(filterModule);
         } else {
-            // Access Control Logic for public / general browsing
+            // Main gallery. Community/jumuiya photos must never appear here, for
+            // ANY role — including admins. Otherwise a CSA OS browsing the main
+            // gallery would be shown (and appear to own) another group's photos.
             const roles = user?.role ? (Array.isArray(user.role) ? user.role : [user.role]) : [];
             const isAdmin = roles.some((r) =>
               ["csa_chair", "os", "jumuiya_coordinator", "admin", "superadmin", "project_manager"].includes(String(r).toLowerCase().trim())
             );
 
             if (isAdmin) {
-                // Admin users see ALL categories (Hero Slider, gallery-grid, teaser, general)
-                // No category filter needed
-            } else if (user) {
-                // Logged-in non-admin: only general category + their jumuiya
-                query += " AND (category = 'general' OR category IS NULL)";
-                query += ' AND (module_id = $1 OR module_id = $2)';
-                params.push('general');
-                params.push(user.jumuiya_id?.toString() || 'none');
+                // Admins still see every parish-wide category they manage
+                // (Hero Slider, gallery-grid, teaser, general)…
+                query += ` AND module_id IN (${PARISH_MODULES.map((_, i) => `$${i + 1}`).join(', ')})`;
+                params.push(...PARISH_MODULES);
             } else {
-                // Public: only general category
+                // …everyone else only sees the public parish gallery.
                 query += " AND (category = 'general' OR category IS NULL)";
-                query += ' AND module_id = $1';
-                params.push('general');
+                query += ` AND module_id IN (${PARISH_MODULES.map((_, i) => `$${i + 1}`).join(', ')})`;
+                params.push(...PARISH_MODULES);
             }
         }
 
@@ -88,10 +92,13 @@ export const getGallery = async (req, res) => {
  */
 export const getGalleryTeaser = async (_req, res) => {
     try {
+        // Landing-page teaser: parish-wide content only. Spotlight photos that
+        // belong to a jumuiya/community are shown on that community's own page.
         const query = `
             SELECT * FROM hub_gallery 
             WHERE (is_spotlight = TRUE OR category = 'teaser')
             AND moderation_status = 'Approved' 
+            AND module_id IN ('general', 'csa_main')
             ORDER BY upload_date DESC 
             LIMIT 6
         `;
