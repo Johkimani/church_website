@@ -350,7 +350,10 @@ export default function GalleryManager({ jumuiyaId, jumuiyaInfo }: Props = {}) {
         formData.append('moduleId', jumuiyaId || 'general');
         formData.append('category', uploadCategory);
         await apiClient.post('/hub-gallery/upload', formData, {
-          headers: { 'Content-Type': 'multipart/form-data' },
+          headers: {
+            'Content-Type': 'multipart/form-data',
+            'x-gallery-module-id': jumuiyaId || 'general',
+          },
         });
         completed++;
         setUploadProgress(Math.round((completed / selectedFiles.length) * 100));

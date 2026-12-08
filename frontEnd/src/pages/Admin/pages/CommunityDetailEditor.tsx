@@ -1207,7 +1207,10 @@ setSongsList(res.data?.data || []);
         fd.append('moduleId', categoryId);
         fd.append('category', newImageForm.category || moduleMeta?.title || 'Community');
         await apiClient.post('/hub-gallery/upload', fd, {
-          headers: { 'Content-Type': 'multipart/form-data' },
+          headers: {
+            'Content-Type': 'multipart/form-data',
+            'x-gallery-module-id': categoryId,
+          },
         });
         setGalleryUploading(false);
       } else {

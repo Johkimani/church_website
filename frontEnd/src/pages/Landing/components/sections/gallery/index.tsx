@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useRef, useState, useEffect } from 'react';
 import {
   Camera,
   ChevronLeft,
@@ -18,6 +18,7 @@ import { useCachedData } from '../../../../../hooks/useCachedData';
 import { apiClient } from '../../../../../api/axiosInstance';
 import { motion, AnimatePresence } from 'framer-motion';
 import PageLoader from '../../../../../assets/Layouts/PageLoader';
+import { useAuth } from '../../../../../context/AuthContext';
 
 interface GalleryItem {
   id: number;
@@ -74,9 +75,16 @@ const sourceLabel = (moduleId?: string) =>
   isParishModule(moduleId) ? 'Parish Archives' : `${moduleId} Group`;
 
 const GallerySection: React.FC = () => {
+  const { user } = useAuth();
+  const jumuiyaId = user?.jumuiya_id;
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCategory, setFilterCategory] = useState('All');
+  const [galleryScope, setGalleryScope] = useState<'parish' | 'jumuiya'>('parish');
+  const [jumuiyaItems, setJumuiyaItems] = useState<GalleryItem[]>([]);
+  const [jumuiyaItemsOwnerId, setJumuiyaItemsOwnerId] = useState<string | undefined>();
+  const [jumuiyaLoading, setJumuiyaLoading] = useState(false);
+  const jumuiyaRequestId = useRef(0);
   const [likedItems, setLikedItems] = useState<Set<number>>(new Set());
   const [activeView, setActiveView] = useState<'photos' | 'videos'>('photos');
   const [videos, setVideos] = useState<GalleryVideo[]>([]);
@@ -105,15 +113,47 @@ const GallerySection: React.FC = () => {
 
   const items = galleryData.items || [];
   const theme = galleryData.theme || 'default';
+  const isViewingOwnJumuiya = galleryScope === 'jumuiya' && jumuiyaItemsOwnerId === jumuiyaId;
+  const photoItems = isViewingOwnJumuiya ? jumuiyaItems : items;
 
-  // Chips are derived from what the current view actually contains — the main
-  // gallery never lists other communities' modules.
+  // Categories describe the current gallery view. The optional Jumuiya chip is
+  // a separate, personalized gallery request—not a filter over other groups.
   const availableCategories = activeView === 'videos'
     ? Array.from(new Set(videos.map(video => video.category || 'general')))
-    : Array.from(new Set(items.map(item => item.category || 'general')));
+    : Array.from(new Set(photoItems.map(item => item.category || 'general')));
   const activeCategory = availableCategories.includes(filterCategory)
     ? filterCategory
     : 'All';
+
+  const handleCategorySelect = async (category: string) => {
+    setSelectedIdx(null);
+    if (category === 'My Jumuiya' && jumuiyaId) {
+      setGalleryScope('jumuiya');
+      setFilterCategory('All');
+      const requestId = ++jumuiyaRequestId.current;
+      setJumuiyaItemsOwnerId(jumuiyaId);
+      setJumuiyaLoading(true);
+      try {
+        const { data } = await apiClient.get<GalleryResponse>('/hub-gallery', {
+          params: { module_id: jumuiyaId },
+        });
+        if (requestId === jumuiyaRequestId.current) setJumuiyaItems(data.items || []);
+      } catch {
+        if (requestId === jumuiyaRequestId.current) setJumuiyaItems([]);
+      } finally {
+        if (requestId === jumuiyaRequestId.current) setJumuiyaLoading(false);
+      }
+      return;
+    }
+
+    if (galleryScope === 'jumuiya' && category !== 'All') {
+      setFilterCategory(category);
+      return;
+    }
+
+    setGalleryScope('parish');
+    setFilterCategory(category);
+  };
 
   useEffect(() => {
     if (activeView !== 'videos') return;
@@ -158,7 +198,7 @@ const GallerySection: React.FC = () => {
     return () => window.removeEventListener('keydown', handler);
   }, [selectedVideo, selectedIdx, goToNextVideo, goToPrevVideo]);
 
-  const filteredItems = items.filter(item => {
+  const filteredItems = photoItems.filter(item => {
     const matchesSearch = 
       item.event_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.description?.toLowerCase().includes(searchTerm.toLowerCase());
@@ -190,7 +230,7 @@ const GallerySection: React.FC = () => {
         <div className="max-w-4xl mx-auto text-center mb-12">
           <div className="flex items-center justify-center gap-4 mb-4">
             <span className="w-12 h-px bg-amber-400" />
-            <span className="text-[10px] font-black uppercase tracking-[0.3em] text-amber-600">Parish Archives</span>
+            <span className="text-[10px] font-black uppercase tracking-[0.3em] text-amber-600">{isViewingOwnJumuiya ? 'My Jumuiya Gallery' : 'Parish Archives'}</span>
             <span className="w-12 h-px bg-amber-400" />
           </div>
           <h1 className="font-serif text-4xl md:text-6xl font-bold text-stone-900 mb-3 tracking-tight leading-[1.1]">
@@ -248,12 +288,18 @@ const GallerySection: React.FC = () => {
 
             {/* Category Chips */}
             <div className="flex flex-wrap justify-center gap-2">
-              {['All', ...availableCategories].map(cat => (
+              {[
+                'All',
+                ...availableCategories,
+                ...(activeView === 'photos' && jumuiyaId ? ['My Jumuiya'] : []),
+              ].map(cat => (
                 <button
                   key={cat}
-                  onClick={() => setFilterCategory(cat)}
+                  onClick={() => { void handleCategorySelect(cat); }}
                   className={`px-5 py-2 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all border cursor-pointer ${
-                    activeCategory === cat 
+                    (isViewingOwnJumuiya && activeView === 'photos'
+                      ? cat === 'My Jumuiya' ? filterCategory === 'All' : cat !== 'All' && activeCategory === cat
+                      : activeCategory === cat)
                     ? 'bg-stone-900 text-white border-stone-900 shadow-md' 
                     : 'bg-white text-stone-400 border-stone-200/80 hover:border-stone-300 hover:text-stone-600'
                   }`}
@@ -267,6 +313,17 @@ const GallerySection: React.FC = () => {
 
         {/* Content based on active view */}
         {activeView === 'photos' ? (
+          isViewingOwnJumuiya && jumuiyaLoading ? (
+            <div className="flex flex-col items-center justify-center py-20">
+              <Loader2 size={32} className="text-stone-300 animate-spin mb-3" />
+              <p className="text-stone-400 text-sm font-semibold">Loading your Jumuiya gallery...</p>
+            </div>
+          ) : filteredItems.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 text-stone-400">
+              <Camera size={40} strokeWidth={1} className="mb-3 text-stone-300" />
+              <p className="text-sm font-semibold">{isViewingOwnJumuiya ? 'Your Jumuiya gallery is empty' : 'No photos found'}</p>
+            </div>
+          ) : (
           /* Improved Masonry Grid - High-End Feed Style */
           <div className="flex flex-col md:grid md:grid-cols-2 xl:grid-cols-3 gap-8 md:gap-10 max-w-[1400px] mx-auto">
           {filteredItems.map((item, index) => (
@@ -288,7 +345,7 @@ const GallerySection: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Memory from</p>
-                    <h4 className="text-xs font-black text-slate-900">{sourceLabel(item.module_id)}</h4>
+                    <h4 className="text-xs font-black text-slate-900">{isViewingOwnJumuiya ? 'My Jumuiya' : sourceLabel(item.module_id)}</h4>
                   </div>
                 </div>
                 <div className="text-[10px] font-bold text-slate-300 uppercase tracking-tighter italic">
@@ -351,6 +408,7 @@ const GallerySection: React.FC = () => {
             </motion.div>
           ))}
         </div>
+          )
         ) : (
           /* Videos Grid */
           <div className="max-w-[1400px] mx-auto">
@@ -541,7 +599,7 @@ const GallerySection: React.FC = () => {
                   </motion.h2>
                   <div className="flex items-center justify-center gap-3 mt-1">
                     <span className="text-[9px] font-bold uppercase tracking-widest text-blue-400 bg-blue-400/10 px-2.5 py-0.5 rounded-full">
-                      {sourceLabel(filteredItems[selectedIdx].module_id)}
+                      {isViewingOwnJumuiya ? 'My Jumuiya' : sourceLabel(filteredItems[selectedIdx].module_id)}
                     </span>
                     <span className="text-[9px] font-medium text-white/30">
                       {new Date(filteredItems[selectedIdx].upload_date).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}

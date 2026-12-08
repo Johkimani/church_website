@@ -3,7 +3,7 @@ import { getGallery, uploadToGallery, createGalleryItem, getGalleryTeaser, addCo
 import { uploadMiddleware } from "../../middlewares/uploadMiddleware.js";
 import verifyToken from "../../middlewares/Tokens.js";
 import optionalVerifyToken from "../../middlewares/optionalVerifyToken.js";
-import { requireRole } from "../../middlewares/requireRole.js";
+import { requireGalleryWriteAccess } from "../../middlewares/galleryWriteAccess.js";
 
 const router = Router();
 
@@ -19,13 +19,13 @@ router.post("/hub-gallery/reaction", verifyToken, addReaction);
 
 // Generic and specific upload/fetch
 router.get("/choir/gallery", getGallery);
-router.post("/choir/gallery", verifyToken, uploadMiddleware, uploadToGallery);
-router.post("/hub-gallery/upload", verifyToken, uploadMiddleware, uploadToGallery);
+router.post("/choir/gallery", verifyToken, requireGalleryWriteAccess("choir"), uploadMiddleware, requireGalleryWriteAccess("choir"), uploadToGallery);
+router.post("/hub-gallery/upload", verifyToken, requireGalleryWriteAccess(), uploadMiddleware, requireGalleryWriteAccess(), uploadToGallery);
 // Add an item (uploaded file and/or image URL) to a specific gallery
-router.post("/hub-gallery", verifyToken, uploadMiddleware, createGalleryItem);
+router.post("/hub-gallery", verifyToken, requireGalleryWriteAccess(), uploadMiddleware, requireGalleryWriteAccess(), createGalleryItem);
 
-// Admin: delete & update (require csa_chair or project_manager role)
-router.delete("/hub-gallery/:id", verifyToken, requireRole('csa_chair', 'project_manager'), deleteGalleryItem);
-router.patch("/hub-gallery/:id", verifyToken, requireRole('csa_chair', 'project_manager'), updateGalleryItem);
+// Mutations are scoped to the gallery module that owns the item.
+router.delete("/hub-gallery/:id", verifyToken, requireGalleryWriteAccess(), deleteGalleryItem);
+router.patch("/hub-gallery/:id", verifyToken, requireGalleryWriteAccess(), updateGalleryItem);
 
 export default router;

@@ -163,7 +163,7 @@ export const uploadToGallery = async (req, res) => {
             VALUES ($1, $2, $3, $4, $5, $6, 'Approved')
             RETURNING *
         `;
-        const values = [moduleId || 'general', imageUrl, description || '', eventName || 'Untitled Event', publicId || '', category || 'general'];
+        const values = [moduleId || req.galleryTargetModuleId || 'general', imageUrl, description || '', eventName || 'Untitled Event', publicId || '', category || 'general'];
 
         const result = await pool.query(query, values);
         res.status(201).json(result.rows[0]);
@@ -192,7 +192,7 @@ export const createGalleryItem = async (req, res) => {
             RETURNING *
         `;
         const values = [
-            moduleId || module_id || 'general',
+            moduleId || module_id || req.galleryTargetModuleId || 'general',
             imageUrl,
             description || '',
             eventName || event_name || 'Untitled Event',
