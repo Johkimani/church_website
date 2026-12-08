@@ -56,6 +56,22 @@ const quickLinks = [
 const prefetchNav = (to: string) => () =>
   prefetchByPath(to.startsWith("/") ? to : `/devotions/${to}`);
 
+const readDropdownOpen = (key: string) => {
+  try {
+    return typeof window !== "undefined" && window.sessionStorage.getItem(key) === "true";
+  } catch {
+    return false;
+  }
+};
+
+const saveDropdownOpen = (key: string, isOpen: boolean) => {
+  try {
+    window.sessionStorage.setItem(key, String(isOpen));
+  } catch {
+    // Keep the dropdown usable if browser storage is unavailable.
+  }
+};
+
 function QuickLinks() {
   const [index, setIndex] = useState(0);
 
@@ -112,8 +128,19 @@ function QuickLinks() {
 
 export default function Sidebar({ fillWidth = false }: { fillWidth?: boolean }) {
   const { isAuthenticated } = useAuth();
-  const [prayersOpen, setPrayersOpen] = useState(false);
-  const [liturgyOpen, setLiturgyOpen] = useState(false);
+  const [prayersOpen, setPrayersOpen] = useState(() => readDropdownOpen("devotions-prayers-open"));
+  const [liturgyOpen, setLiturgyOpen] = useState(() => readDropdownOpen("devotions-liturgy-open"));
+
+  const togglePrayersOpen = () => {
+    const next = !prayersOpen;
+    setPrayersOpen(next);
+    saveDropdownOpen("devotions-prayers-open", next);
+  };
+  const toggleLiturgyOpen = () => {
+    const next = !liturgyOpen;
+    setLiturgyOpen(next);
+    saveDropdownOpen("devotions-liturgy-open", next);
+  };
   const visibleOtherItems = otherItems.filter(
     (it) => isAuthenticated || !PROTECTED_ITEM_TO.has(it.to)
   );
@@ -191,7 +218,9 @@ export default function Sidebar({ fillWidth = false }: { fillWidth?: boolean }) 
           {/* Prayers Dropdown */}
           <div>
             <button
-              onClick={() => setPrayersOpen(!prayersOpen)}
+              onClick={togglePrayersOpen}
+              aria-expanded={prayersOpen}
+              aria-controls="devotions-prayers-submenu"
               className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 w-full text-left group"
               style={{
                 background: prayersOpen
@@ -223,7 +252,7 @@ export default function Sidebar({ fillWidth = false }: { fillWidth?: boolean }) 
 
             {/* Sub-items */}
             {prayersOpen && (
-              <div className="ml-4 mt-1 space-y-0.5" style={{ animation: "fadeIn 0.2s ease" }}>
+              <div id="devotions-prayers-submenu" className="ml-4 mt-1 space-y-0.5" style={{ animation: "fadeIn 0.2s ease" }}>
                 {PRAYER_SUBITEMS.map((sub) => (
                   <NavLink
                     key={sub.to}
@@ -259,7 +288,9 @@ export default function Sidebar({ fillWidth = false }: { fillWidth?: boolean }) 
           {/* Liturgy Dropdown */}
           <div>
             <button
-              onClick={() => setLiturgyOpen(!liturgyOpen)}
+              onClick={toggleLiturgyOpen}
+              aria-expanded={liturgyOpen}
+              aria-controls="devotions-liturgy-submenu"
               className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 w-full text-left group"
               style={{
                 background: liturgyOpen
@@ -291,7 +322,7 @@ export default function Sidebar({ fillWidth = false }: { fillWidth?: boolean }) 
 
             {/* Sub-items */}
             {liturgyOpen && (
-              <div className="ml-4 mt-1 space-y-0.5" style={{ animation: "fadeIn 0.2s ease" }}>
+              <div id="devotions-liturgy-submenu" className="ml-4 mt-1 space-y-0.5" style={{ animation: "fadeIn 0.2s ease" }}>
                 {LITURGY_SUBITEMS.map((sub) => (
                   <NavLink
                     key={sub.to}

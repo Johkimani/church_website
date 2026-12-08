@@ -392,19 +392,24 @@ const FULL_ROSARY_STEPS: { title: string; prayer: string; isOurFather?: boolean;
   { title: "Glory Be", prayer: "Glory be to the Father, and to the Son, and to the Holy Spirit. As it was in the beginning, is now, and ever shall be, world without end. Amen.", isGloryBe: true },
 ];
 
+const guidedPrayerText = (title: string) =>
+  FULL_ROSARY_STEPS.find((step) => step.title === title)?.prayer
+  ?? ROSARY_PRAYERS.find((prayer) => prayer.title === title)?.lines.join("\n\n")
+  ?? "";
+
 function buildFullRosarySteps(mysteries: Mystery[]) {
   const steps: typeof FULL_ROSARY_STEPS = [];
   mysteries.forEach((m, idx) => {
     steps.push({ title: `Mystery ${idx + 1}: ${m.title}`, prayer: m.english ?? "", isMysteryAnnouncement: true, mysteryTitle: m.title });
-    steps.push({ title: "Our Father", prayer: FULL_ROSARY_STEPS[2].prayer, isOurFather: true });
+    steps.push({ title: "Our Father", prayer: guidedPrayerText("Our Father"), isOurFather: true });
     for (let i = 1; i <= 10; i++) {
-      steps.push({ title: `Hail Mary ${i}`, prayer: FULL_ROSARY_STEPS[3].prayer, isHailMary: true });
+      steps.push({ title: `Hail Mary ${i}`, prayer: guidedPrayerText("Hail Mary 1"), isHailMary: true });
     }
-    steps.push({ title: "Glory Be & Fatima Prayer", prayer: `${FULL_ROSARY_STEPS[6].prayer}\n\nO my Jesus, forgive us our sins, save us from the fires of hell, lead all souls to heaven, especially those most in need of thy mercy. Amen.`, isGloryBe: true, isFatima: true });
+    steps.push({ title: "Glory Be & Fatima Prayer", prayer: `${guidedPrayerText("Glory Be")}\n\nO my Jesus, forgive us our sins, save us from the fires of hell, lead all souls to heaven, especially those most in need of thy mercy. Amen.`, isGloryBe: true, isFatima: true });
   });
-  steps.push({ title: "Hail Holy Queen", prayer: FULL_ROSARY_STEPS[9].prayer, isHailHolyQueen: true });
-  steps.push({ title: "Concluding Prayer", prayer: FULL_ROSARY_STEPS[10].prayer, isConcluding: true });
-  steps.push({ title: "Sign of the Cross", prayer: FULL_ROSARY_STEPS[0].prayer, isSignOfCross: true });
+  steps.push({ title: "Hail Holy Queen", prayer: guidedPrayerText("The Hail Holy Queen"), isHailHolyQueen: true });
+  steps.push({ title: "Concluding Prayer", prayer: guidedPrayerText("The Concluding Prayer"), isConcluding: true });
+  steps.push({ title: "Sign of the Cross", prayer: guidedPrayerText("Sign of the Cross"), isSignOfCross: true });
   return steps;
 }
 
