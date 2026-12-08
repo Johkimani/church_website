@@ -138,11 +138,17 @@ export default function PrayerPartnersTab({ jumuiyaId, jumuiyaName, jumuiyaColor
                             </div>
                         </div>
                     ) : (
-                        <div style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-                            gap: 14,
-                        }}>
+                        <>
+                            <p style={{ color: 'var(--text-muted)', fontSize: '0.78rem', margin: '0 0 12px' }}>
+                                {myPairId
+                                    ? 'WhatsApp contacts are shown only for your assigned prayer partner group.'
+                                    : 'No assigned prayer partner group was found, so WhatsApp contacts are hidden. Please check with your jumuiya officials.'}
+                            </p>
+                            <div style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                                gap: 14,
+                            }}>
                             {orderedPairs.map((p, idx) => (
                                 <div key={p.id} style={{
                                     border: `1px solid ${myPairId === p.id ? jumuiyaColor : 'var(--border-light)'}`,
@@ -198,7 +204,7 @@ export default function PrayerPartnersTab({ jumuiyaId, jumuiyaName, jumuiyaColor
                                                     <span style={{ display: 'block', color: '#1e293b', fontWeight: 500, fontSize: '0.88rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                         {m.name}
                                                     </span>
-                                                    {m.phone ? (
+                                                    {myPairId === p.id && m.phone ? (
                                                         <a
                                                             href={`https://wa.me/${toWaPhone(m.phone)}`}
                                                             target="_blank"
@@ -216,11 +222,11 @@ export default function PrayerPartnersTab({ jumuiyaId, jumuiyaName, jumuiyaColor
                                                         >
                                                             <FaWhatsapp size={10} /> {m.phone}
                                                         </a>
-                                                    ) : (
+                                                    ) : !m.phone ? (
                                                         <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem', fontWeight: 500 }}>
                                                             No contact on file
                                                         </span>
-                                                    )}
+                                                    ) : null}
                                                 </span>
                                                 <span style={{
                                                     fontSize: '0.68rem',
@@ -238,7 +244,8 @@ export default function PrayerPartnersTab({ jumuiyaId, jumuiyaName, jumuiyaColor
                                     </div>
                                 </div>
                             ))}
-                        </div>
+                            </div>
+                        </>
                     )}
                 </div>
             )}
