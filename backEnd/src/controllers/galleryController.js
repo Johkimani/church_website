@@ -174,6 +174,41 @@ export const uploadToGallery = async (req, res) => {
 };
 
 /**
+ * Add a gallery item directly (image URL, or a file uploaded alongside the
+ * request). Always write the owning module_id so community photos can never
+ * land in the parish gallery by default.
+ */
+export const createGalleryItem = async (req, res) => {
+    try {
+        const { eventName, event_name, description, moduleId, module_id, category, image_url, publicId } = req.body;
+        const imageUrl = req.file?.path || image_url; // Cloudinary URL from multer-storage-cloudinary
+        if (!imageUrl) {
+            return res.status(400).json({ error: "An image is required" });
+        }
+
+        const query = `
+            INSERT INTO hub_gallery (module_id, image_url, description, event_name, public_id, category, moderation_status)
+            VALUES ($1, $2, $3, $4, $5, $6, 'Approved')
+            RETURNING *
+        `;
+        const values = [
+            moduleId || module_id || 'general',
+            imageUrl,
+            description || '',
+            eventName || event_name || 'Untitled Event',
+            publicId || '',
+            category || 'general',
+        ];
+
+        const result = await pool.query(query, values);
+        res.status(201).json(result.rows[0]);
+    } catch (error) {
+        logger.error(`[GalleryController Create] Error: ${error.message}`);
+        res.status(500).json({ error: "Failed to add photo to gallery" });
+    }
+};
+
+/**
  * Add a comment/reflection to a specific memory
  */
 export const addComment = async (req, res) => {

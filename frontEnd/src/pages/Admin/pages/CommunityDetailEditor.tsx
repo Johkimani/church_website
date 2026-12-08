@@ -1195,25 +1195,30 @@ setSongsList(res.data?.data || []);
       return alert('Please select an image file or enter an image URL');
     }
     try {
-      let imageUrl = newImageForm.image_url;
       if (galleryImageFile) {
         setGalleryUploading(true);
         const { resizeImage } = await import('../../../utils/imageOptimization');
         const blob = await resizeImage(galleryImageFile, 1200, 1200);
         const fd = new FormData();
         fd.append('file', blob, 'gallery.jpg');
-        const res = await apiClient.post('/hub-gallery/upload', fd, {
+        // Ownership travels with the upload itself, so the photo is stored
+        // under this community — never in the parish-wide gallery.
+        fd.append('eventName', newImageForm.event_name);
+        fd.append('moduleId', categoryId);
+        fd.append('category', newImageForm.category || moduleMeta?.title || 'Community');
+        await apiClient.post('/hub-gallery/upload', fd, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
-        imageUrl = res.data?.image_url || res.data?.url || res.data?.path;
         setGalleryUploading(false);
+      } else {
+        // Image added by URL — same single create call, same ownership rules.
+        await apiClient.post('/hub-gallery', {
+          image_url: newImageForm.image_url,
+          event_name: newImageForm.event_name,
+          category: newImageForm.category || moduleMeta?.title || 'Community',
+          module_id: categoryId,
+        });
       }
-      await apiClient.post('/hub-gallery', {
-        image_url: imageUrl,
-        event_name: newImageForm.event_name,
-        category: newImageForm.category || moduleMeta?.title || 'Community',
-        module_id: categoryId,
-      });
       showToast('Photo added to community gallery!');
       setGalleryModal(false);
       setNewImageForm({ event_name: '', image_url: '', category: '' });

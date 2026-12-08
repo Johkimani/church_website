@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getGallery, uploadToGallery, getGalleryTeaser, addComment, addReaction, deleteGalleryItem, updateGalleryItem } from "../../controllers/galleryController.js";
+import { getGallery, uploadToGallery, createGalleryItem, getGalleryTeaser, addComment, addReaction, deleteGalleryItem, updateGalleryItem } from "../../controllers/galleryController.js";
 import { uploadMiddleware } from "../../middlewares/uploadMiddleware.js";
 import verifyToken from "../../middlewares/Tokens.js";
 import optionalVerifyToken from "../../middlewares/optionalVerifyToken.js";
@@ -21,6 +21,8 @@ router.post("/hub-gallery/reaction", verifyToken, addReaction);
 router.get("/choir/gallery", getGallery);
 router.post("/choir/gallery", verifyToken, uploadMiddleware, uploadToGallery);
 router.post("/hub-gallery/upload", verifyToken, uploadMiddleware, uploadToGallery);
+// Add an item (uploaded file and/or image URL) to a specific gallery
+router.post("/hub-gallery", verifyToken, uploadMiddleware, createGalleryItem);
 
 // Admin: delete & update (require csa_chair or project_manager role)
 router.delete("/hub-gallery/:id", verifyToken, requireRole('csa_chair', 'project_manager'), deleteGalleryItem);
